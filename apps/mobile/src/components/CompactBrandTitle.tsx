@@ -11,7 +11,8 @@ import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const BRAND_MAX_FONT_SCALE = 1.4;
-const WORDMARK_SUFFIX = "Code";
+// duet3 is an unofficial fork of T3 Code, so the title is its own name beside its own mark.
+const WORDMARK_SUFFIX = "duet3";
 
 export function brandTitleOffset(): number {
   if (Platform.OS !== "ios") return 0;
