@@ -258,7 +258,9 @@ const config: ExpoConfig = {
     requireFullScreen: process.env.T3_SHOWCASE_CAPTURE_BUILD === "1",
     bundleIdentifier: iosBundleIdentifier,
     // Set DUET3_APPLE_TEAM_ID to sign with your own Apple Developer team.
-    ...(repoEnv.DUET3_APPLE_TEAM_ID?.trim() ? { appleTeamId: repoEnv.DUET3_APPLE_TEAM_ID.trim() } : {}),
+    ...(repoEnv.DUET3_APPLE_TEAM_ID?.trim()
+      ? { appleTeamId: repoEnv.DUET3_APPLE_TEAM_ID.trim() }
+      : {}),
     associatedDomains: [
       `applinks:${variant.relyingParty}`,
       `webcredentials:${variant.relyingParty}`,
@@ -489,7 +491,9 @@ const config: ExpoConfig = {
       tracesToken: repoEnv.EXPO_PUBLIC_OTLP_TRACES_TOKEN ?? null,
     },
     eas: {
-      ...(repoEnv.DUET3_EAS_PROJECT_ID?.trim() ? { projectId: repoEnv.DUET3_EAS_PROJECT_ID.trim() } : {}),
+      ...(repoEnv.DUET3_EAS_PROJECT_ID?.trim()
+        ? { projectId: repoEnv.DUET3_EAS_PROJECT_ID.trim() }
+        : {}),
       observe: { endpointUrl: observeEndpointUrl },
     },
   },
