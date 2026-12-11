@@ -1,27 +1,26 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# duet3
 
-<h1 align="center">T3 Code</h1>
+duet3 is an unofficial fork based on the T3 Code source code. It is not made, endorsed or supported by the T3 Code team, and it does not use T3 Code's name, logos or services.
 
-<p align="center">The open-source control plane for coding agents.</p>
+duet3 is a phone app for the coding agents on a machine you own, such as a dev box, a Mac mini or a VPS. The agents run there with your own Claude Code and Codex accounts; duet3 connects to the T3 Code server on that machine over your own network or tailnet. Nothing goes through a hosted relay.
 
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
+## Install on Android
 
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+1. Open the **Actions** tab, then **duet3 Android APK**.
+2. Open the newest green run and download the APK from **Artifacts**.
+3. Unzip it, open the `.apk` on your phone and allow the install.
+
+To build a different variant, run the workflow by hand and pick `preview`, `production` or `development`.
+
+## What this fork changes
+
+- Its own app name (duet3), app IDs (`io.github.rustsoham.duet3`), link schemes (`duet3://`) and icons.
+- Over-the-air updates are off, and nothing is sent to T3 Code's update, tracing or crash report services.
+- An Android build that runs on GitHub's own runners.
+
+The rest of this README is the upstream project's.
+
+## About T3 Code
 
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
