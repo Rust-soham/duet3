@@ -96,9 +96,12 @@ jobs:
         run: vp exec expo prebuild --clean --platform android --no-install
 
       # arm64 is for phones; x86_64 lets the launch check below run the same APK in an emulator.
+      # Native libraries are unpacked at install time. Loaded straight from the APK, React
+      # Native's SoLoader picks the folder for the device's first ABI, so an emulator told to
+      # install as arm64 crashes before the app starts and the arm64 launch check tests nothing.
       - name: Build the release APK
         working-directory: apps/mobile/android
-        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 -Pexpo.useLegacyPackaging=true --no-daemon
 
       - name: Name the APK
         id: apk
