@@ -125,7 +125,7 @@ jobs:
   # Installs the APK in an emulator, opens it and fails if the app is gone 30 seconds later.
   # The crash log goes into the job's annotations, where it can be read without the full log.
   launch:
-    name: Launch check (${{ inputs.variant || 'preview' }}, Android API ${{ matrix.api-level }})
+    name: Launch check (${{ inputs.variant || 'preview' }}, Android API ${{ matrix.api-level }}, ${{ matrix.abi }})
     needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -134,6 +134,9 @@ jobs:
       matrix:
         # 34 is Android 14; 35 is Android 15, which a phone that crashes on launch runs.
         api-level: [34, 35]
+        # Phones run the arm64-v8a libraries. The x86_64 emulator runs them through
+        # Android's ARM translation when the install is forced to that ABI.
+        abi: [x86_64, arm64-v8a]
     env:
       APP_VARIANT: ${{ inputs.variant || 'preview' }}
     steps:
@@ -160,8 +163,15 @@ jobs:
           cat > "$RUNNER_TEMP/launch-check.sh" <<EOF
           set -u
           package=$package
+          abi=${{ matrix.abi }}
           apk=\$(ls "$GITHUB_WORKSPACE"/apk/*.apk | head -n 1)
-          adb install -r "\$apk"
+          if ! adb install -r --abi "\$abi" "\$apk" > "$RUNNER_TEMP/install.log" 2>&1; then
+            cat "$RUNNER_TEMP/install.log"
+            echo "::error title=duet3 did not install as \$abi::\$(tr '\\n' ' ' < "$RUNNER_TEMP/install.log")"
+            exit 1
+          fi
+          used_abi=\$(adb shell pm dump "\$package" | sed -n 's/.*primaryCpuAbi=\([^ ]*\).*/\1/p' | head -n 1)
+          echo "Installed with primaryCpuAbi=\$used_abi"
           adb logcat -c
           adb shell monkey -p "\$package" -c android.intent.category.LAUNCHER 1
           sleep 30
@@ -169,11 +179,11 @@ jobs:
           adb exec-out screencap -p > "$RUNNER_TEMP/launch.png" || true
           if adb shell pidof "\$package" > /dev/null; then
             echo "duet3 is still running 30 seconds after launch."
-            echo "::notice title=duet3 launch check::still running 30 seconds after launch"
+            echo "::notice title=duet3 launch check::still running 30 seconds after launch (ABI \$used_abi)"
             exit 0
           fi
           body=\$(tail -n 120 "$RUNNER_TEMP/launch.log" | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", \$0}')
-          echo "::error title=duet3 closed after launch::\$body"
+          echo "::error title=duet3 closed after launch (ABI \$used_abi)::\$body"
           exit 1
           EOF
 
@@ -190,7 +200,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: launch-check-${{ inputs.variant || 'preview' }}-api${{ matrix.api-level }}
+          name: launch-check-${{ inputs.variant || 'preview' }}-api${{ matrix.api-level }}-${{ matrix.abi }}
           path: |
             ${{ runner.temp }}/launch.log
             ${{ runner.temp }}/launch.png
