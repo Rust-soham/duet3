@@ -72,6 +72,7 @@ jobs:
       # Building while the emulator runs starved the runner until it lost its connection,
       # so the debug APK is built first and the capture reuses it.
       - name: Build the debug APK
+        id: build
         working-directory: apps/mobile
         env:
           APP_VARIANT: production
@@ -79,11 +80,14 @@ jobs:
           T3_SHOWCASE_CAPTURE_BUILD: "1"
           NODE_ENV: development
         run: |
-          pnpm exec expo prebuild --clean --platform android
-          cd android
-          ./gradlew app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
-          ls -la app/build/outputs/apk/debug/
-          df -h /
+          set -o pipefail
+          {
+            pnpm exec expo prebuild --clean --platform android
+            cd android
+            ./gradlew app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+            ls -la app/build/outputs/apk/debug/
+            df -h /
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       - name: Enable KVM
         run: |
@@ -112,8 +116,14 @@ jobs:
       - name: Report the capture
         if: always()
         env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
           CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
         run: |
+          # Annotations keep only about 4KB, so report the last 20 lines of a failed build.
+          if [ "$BUILD_OUTCOME" = failure ] && [ -f "$RUNNER_TEMP/build.log" ]; then
+            body="$(tail -n 20 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-180 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::error title=Build log tail::$body"
+          fi
           log="$RUNNER_TEMP/showcase.log"
           count="$(find artifacts/app-store/screenshots/google-play/phone -name '*.png' 2>/dev/null | wc -l)"
           echo "::notice title=duet3 screens::Captured $count screens"
