@@ -1368,10 +1368,13 @@ async function normalizeAndroidEmulator(
   }
 }
 
+// Slow CI emulators run the development bundle well below desktop speed.
+const ANDROID_SCENE_TIMEOUT_MS = Number(NodeProcess.env.T3_SHOWCASE_SCENE_TIMEOUT_MS) || 90_000;
+
 async function waitForAndroidShowcaseScene(
   serial: string,
   scene: ShowcaseScene,
-  timeoutMs = 90_000,
+  timeoutMs = ANDROID_SCENE_TIMEOUT_MS,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -1385,7 +1388,38 @@ async function waitForAndroidShowcaseScene(
     if (readyScene.trim() === scene) return;
     await delay(500);
   }
+  await saveAndroidSceneFailure(serial, scene);
   throw new Error(`Android showcase scene '${scene}' did not render within ${timeoutMs}ms.`);
+}
+
+// Keeps what the screen showed and the app's recent log, for runs where nobody can watch the emulator.
+async function saveAndroidSceneFailure(serial: string, scene: ShowcaseScene): Promise<void> {
+  const directory = NodeProcess.env.T3_SHOWCASE_DEBUG_DIR;
+  if (!directory) return;
+  await NodeFSP.mkdir(directory, { recursive: true });
+  const png = await new Promise<Buffer | null>((resolve) => {
+    NodeChildProcess.execFile(
+      androidSdkTool("platform-tools/adb"),
+      ["-s", serial, "exec-out", "screencap", "-p"],
+      { cwd: REPO_ROOT, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 },
+      (error, stdout) => resolve(error ? null : stdout),
+    );
+  });
+  if (png) await NodeFSP.writeFile(NodePath.join(directory, `${scene}-timeout.png`), png);
+  const log = await adbOutput(serial, [
+    "logcat",
+    "-d",
+    "-t",
+    "400",
+    "ReactNativeJS:V",
+    "ReactNative:W",
+    "AndroidRuntime:E",
+    "*:S",
+  ]).catch(() => "");
+  await NodeFSP.writeFile(NodePath.join(directory, `${scene}-logcat.txt`), log);
+  console.log(
+    `--- app log before '${scene}' timed out ---\n${log.split("\n").slice(-60).join("\n")}`,
+  );
 }
 
 async function writeAndroidShowcaseScene(serial: string, scene: ShowcaseScene): Promise<void> {
