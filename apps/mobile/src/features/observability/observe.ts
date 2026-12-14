@@ -10,7 +10,8 @@ const appVariant: unknown = Constants.expoConfig?.extra?.appVariant;
 const isSet = (value: unknown) => typeof value === "string" && value.trim() !== "";
 
 // expo-observe throws while loading when the build has no EAS project id, which stopped duet3 at
-// startup. So it loads only when reports can actually be sent.
+// startup. duet3 leaves its native module out (package.json autolinking exclude), so expo-image
+// cannot load it either. Link it again before setting a relay URL and project id.
 export const crashReportingAvailable = isSet(relayUrl) && isSet(projectId);
 
 const Observe: ObserveApi | null = crashReportingAvailable
