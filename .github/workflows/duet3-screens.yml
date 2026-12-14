@@ -1,0 +1,185 @@
+name: duet3 screens
+
+# Captures duet3's phone screens with the showcase harness (a seeded server and
+# demo threads) and publishes the PNGs to the duet3-screens branch, so a UI
+# change can be compared before and after without downloading artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "duet3/ui-*"
+    paths:
+      - apps/mobile/**
+      - packages/**
+      - scripts/mobile-showcase*.ts
+      - .github/workflows/duet3-screens.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: duet3-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    name: Capture phone screens
+    if: github.repository == 'Rust-soham/duet3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      T3_SHOWCASE_ANDROID_ABI: x86_64
+      T3_SHOWCASE_SCENE_TIMEOUT_MS: "300000"
+    steps:
+      # The debug build, the emulator and the seeded server need more room than the runner leaves free.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/share/powershell
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/mobile... --filter=@t3tools/scripts... --filter=t3...
+
+      # The showcase script runs pnpm directly.
+      - name: Expose pnpm
+        run: |
+          pnpm_version="$(node --print "require('./package.json').packageManager.split('@').pop()")"
+          vp_pnpm_bin="$HOME/.vite-plus/package_manager/pnpm/$pnpm_version/pnpm/bin"
+          echo "$vp_pnpm_bin" >> "$GITHUB_PATH"
+          "$vp_pnpm_bin/pnpm" --version
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Building while the emulator runs starved the runner until it lost its connection,
+      # so the debug APK is built first and the capture reuses it.
+      - name: Build the debug APK
+        id: build
+        working-directory: apps/mobile
+        env:
+          APP_VARIANT: production
+          EXPO_NO_GIT_STATUS: "1"
+          T3_SHOWCASE_CAPTURE_BUILD: "1"
+          NODE_ENV: development
+        run: |
+          set -o pipefail
+          {
+            pnpm exec expo prebuild --clean --platform android
+            cd android
+            ./gradlew app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon
+            ls -la app/build/outputs/apk/debug/
+            df -h /
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture the phone screens
+        id: capture
+        env:
+          T3_SHOWCASE_DEBUG_DIR: ${{ runner.temp }}/showcase-debug
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7_pro
+          avd-name: Pixel_10_Pro
+          cores: 3
+          ram-size: 3072M
+          disable-animations: false
+          # The runner shows no logs through the API, so the log is kept for the step below.
+          script: bash -c 'set -o pipefail; timeout 85m pnpm screenshots:mobile --platform android --device pixel --appearance both --skip-build 2>&1 | tee "$RUNNER_TEMP/showcase.log"'
+
+      # Puts the end of the capture log in an annotation, which stays readable without log access.
+      - name: Report the capture
+        if: always()
+        env:
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
+        run: |
+          # Annotations keep only about 4KB, so report the last 20 lines of a failed build.
+          if [ "$BUILD_OUTCOME" = failure ] && [ -f "$RUNNER_TEMP/build.log" ]; then
+            body="$(tail -n 20 "$RUNNER_TEMP/build.log" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-180 | sed -e 's/%/%25/g' -e 's/\r/%0D/g' | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::error title=Build log tail::$body"
+          fi
+          log="$RUNNER_TEMP/showcase.log"
+          count="$(find artifacts/app-store/screenshots/google-play/phone -name '*.png' 2>/dev/null | wc -l)"
+          echo "::notice title=duet3 screens::Captured $count screens"
+          if [ -f "$log" ] && { [ "$count" -eq 0 ] || [ "$CAPTURE_OUTCOME" != success ]; }; then
+            tail -n 120 "$log" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-300 > "$RUNNER_TEMP/tail.txt"
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' "$RUNNER_TEMP/tail.txt" | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::error title=Capture log tail::$body"
+          fi
+
+      - name: Upload the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: duet3-screens
+          path: artifacts/app-store/screenshots/google-play/phone/
+          if-no-files-found: warn
+          retention-days: 14
+
+      # One folder per branch and commit on the duet3-screens branch, which holds only PNGs.
+      - name: Publish the screens
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BRANCH: ${{ github.ref_name }}
+        run: |
+          src=artifacts/app-store/screenshots/google-play/phone
+          debug="$RUNNER_TEMP/showcase-debug"
+          if ! find "$src" "$debug" -type f 2>/dev/null | grep -q .; then
+            echo "No screens were captured."
+            exit 0
+          fi
+          mkdir -p "$src"
+          dest="$(printf %s "$SOURCE_BRANCH" | tr '/' '-')/${GITHUB_SHA::8}"
+          work="$RUNNER_TEMP/screens"
+          git init -q "$work"
+          cd "$work"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          for attempt in 1 2 3; do
+            if git fetch -q --depth 1 origin duet3-screens; then
+              git checkout -q -B duet3-screens FETCH_HEAD
+            else
+              git checkout -q --orphan duet3-screens
+            fi
+            rm -rf "$dest"
+            mkdir -p "$dest"
+            cp -R "$GITHUB_WORKSPACE/$src/." "$dest/"
+            if [ -d "$debug" ]; then cp -R "$debug" "$dest/debug"; fi
+            git add -A "$dest"
+            git commit -q -m "screens: $SOURCE_BRANCH at ${GITHUB_SHA::8}"
+            if git push -q origin HEAD:duet3-screens; then
+              echo "Published to duet3-screens:$dest"
+              find "$dest" -name '*.png' | sort
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          exit 1

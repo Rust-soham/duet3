@@ -38,8 +38,8 @@ import {
 
 const REPO_ROOT = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const MOBILE_ROOT = NodePath.join(REPO_ROOT, "apps/mobile");
-const ANDROID_PACKAGE = "com.t3tools.t3code";
-const APP_SCHEME = "t3code";
+const ANDROID_PACKAGE = "io.github.rustsoham.duet3";
+const APP_SCHEME = "duet3";
 // Manifest flags update expo-dev-launcher preferences before loading, hiding dev chrome in captures.
 const DEV_CLIENT_LAUNCH_FLAGS = "disableOnboarding=1&disableFab=1&disableAutoLaunch=1";
 const IOS_READY_FILENAME = "T3ShowcaseReadyScene";
@@ -1368,10 +1368,13 @@ async function normalizeAndroidEmulator(
   }
 }
 
+// Slow CI emulators run the development bundle well below desktop speed.
+const ANDROID_SCENE_TIMEOUT_MS = Number(NodeProcess.env.T3_SHOWCASE_SCENE_TIMEOUT_MS) || 90_000;
+
 async function waitForAndroidShowcaseScene(
   serial: string,
   scene: ShowcaseScene,
-  timeoutMs = 90_000,
+  timeoutMs = ANDROID_SCENE_TIMEOUT_MS,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -1385,7 +1388,38 @@ async function waitForAndroidShowcaseScene(
     if (readyScene.trim() === scene) return;
     await delay(500);
   }
+  await saveAndroidSceneFailure(serial, scene);
   throw new Error(`Android showcase scene '${scene}' did not render within ${timeoutMs}ms.`);
+}
+
+// Keeps what the screen showed and the app's recent log, for runs where nobody can watch the emulator.
+async function saveAndroidSceneFailure(serial: string, scene: ShowcaseScene): Promise<void> {
+  const directory = NodeProcess.env.T3_SHOWCASE_DEBUG_DIR;
+  if (!directory) return;
+  await NodeFSP.mkdir(directory, { recursive: true });
+  const png = await new Promise<Buffer | null>((resolve) => {
+    NodeChildProcess.execFile(
+      androidSdkTool("platform-tools/adb"),
+      ["-s", serial, "exec-out", "screencap", "-p"],
+      { cwd: REPO_ROOT, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 },
+      (error, stdout) => resolve(error ? null : stdout),
+    );
+  });
+  if (png) await NodeFSP.writeFile(NodePath.join(directory, `${scene}-timeout.png`), png);
+  const log = await adbOutput(serial, [
+    "logcat",
+    "-d",
+    "-t",
+    "400",
+    "ReactNativeJS:V",
+    "ReactNative:W",
+    "AndroidRuntime:E",
+    "*:S",
+  ]).catch(() => "");
+  await NodeFSP.writeFile(NodePath.join(directory, `${scene}-logcat.txt`), log);
+  NodeProcess.stdout.write(
+    `--- app log before '${scene}' timed out ---\n${log.split("\n").slice(-60).join("\n")}\n`,
+  );
 }
 
 async function writeAndroidShowcaseScene(serial: string, scene: ShowcaseScene): Promise<void> {
