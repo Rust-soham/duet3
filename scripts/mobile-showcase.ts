@@ -1417,8 +1417,8 @@ async function saveAndroidSceneFailure(serial: string, scene: ShowcaseScene): Pr
     "*:S",
   ]).catch(() => "");
   await NodeFSP.writeFile(NodePath.join(directory, `${scene}-logcat.txt`), log);
-  console.log(
-    `--- app log before '${scene}' timed out ---\n${log.split("\n").slice(-60).join("\n")}`,
+  NodeProcess.stdout.write(
+    `--- app log before '${scene}' timed out ---\n${log.split("\n").slice(-60).join("\n")}\n`,
   );
 }
 
