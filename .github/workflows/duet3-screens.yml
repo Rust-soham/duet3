@@ -75,6 +75,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Capture the phone screens
+        id: capture
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -85,7 +86,23 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: false
-          script: pnpm screenshots:mobile --platform android --device pixel --appearance both
+          # The runner shows no logs through the API, so the log is kept for the step below.
+          script: bash -c 'set -o pipefail; timeout 85m pnpm screenshots:mobile --platform android --device pixel --appearance both 2>&1 | tee "$RUNNER_TEMP/showcase.log"'
+
+      # Puts the end of the capture log in an annotation, which stays readable without log access.
+      - name: Report the capture
+        if: always()
+        env:
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
+        run: |
+          log="$RUNNER_TEMP/showcase.log"
+          count="$(find artifacts/app-store/screenshots/google-play/phone -name '*.png' 2>/dev/null | wc -l)"
+          echo "::notice title=duet3 screens::Captured $count screens"
+          if [ -f "$log" ] && { [ "$count" -eq 0 ] || [ "$CAPTURE_OUTCOME" != success ]; }; then
+            tail -n 80 "$log" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g' | cut -c1-300 > "$RUNNER_TEMP/tail.txt"
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' "$RUNNER_TEMP/tail.txt" | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::error title=Capture log tail::$body"
+          fi
 
       - name: Upload the screens
         if: always()
