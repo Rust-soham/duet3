@@ -13946,5 +13946,7 @@
   ],
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
-  ]
+  ],
+  "c81aacbc6f801386": "Behöver dig",
+  "b480268a1535f135": "Senaste"
 }

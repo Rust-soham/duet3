@@ -14108,5 +14108,7 @@
       "plural",
       { "one": [["count"], " en ejecución"], "other": [["count"], " en ejecución"] }
     ]
-  ]
+  ],
+  "c81aacbc6f801386": "Te necesita",
+  "b480268a1535f135": "Recientes"
 }
