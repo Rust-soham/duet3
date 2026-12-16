@@ -344,6 +344,12 @@ export function threadListV2RowAccessibilityLabel(
 
 export const resolveThreadListV2RowStatus = resolveThreadListRowStatus;
 
+/** Threads that wait on the user: an approval, an answer or a guest's request. */
+export function threadListV2NeedsYou(thread: EnvironmentThreadShell): boolean {
+  const status = resolveThreadListV2RowStatus(thread);
+  return status === "approval" || status === "input" || status === "request";
+}
+
 export function getThreadListV2OrderedSection(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly section: "pinned" | "active";
@@ -401,6 +407,9 @@ export interface ThreadListV2Layout {
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
   readonly workingCount: number;
   readonly workingShelfHeaderIndex: number | null;
+  /** With the Working section on, threads that need the user lead the active rows from here. */
+  readonly needsYouStartIndex?: number | null;
+  readonly needsYouCount?: number;
   readonly snoozedCount: number;
   readonly snoozedShelfHeaderIndex: number | null;
   readonly settledCount: number;
@@ -424,6 +433,8 @@ export interface ThreadListV2ThreadListItem {
   readonly reorderSupported: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
+  /** A section label shown above this row: where the Needs you rows start, and where they end. */
+  readonly sectionLabel?: "needs-you" | "recent";
 }
 
 export interface ThreadListV2PendingListItem {
@@ -505,7 +516,8 @@ export function threadListV2ListItemsAreEqual(
         previous.hasQueuedMessages === item.hasQueuedMessages &&
         previous.reorderSupported === item.reorderSupported &&
         previous.canMoveUp === item.canMoveUp &&
-        previous.canMoveDown === item.canMoveDown
+        previous.canMoveDown === item.canMoveDown &&
+        previous.sectionLabel === item.sectionLabel
       );
     case "v2-pending":
       return (
@@ -572,6 +584,8 @@ export function buildThreadListV2ListItems(input: {
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
+  readonly needsYouStartIndex?: number | null;
+  readonly needsYouCount?: number;
   readonly snoozedCount?: number;
   readonly snoozedShelfExpanded?: boolean;
   readonly snoozedShelfHeaderIndex?: number | null;
@@ -590,7 +604,23 @@ export function buildThreadListV2ListItems(input: {
 }): ThreadListV2ListItem[] {
   const resolve = input.resolve ?? m;
   const queuedThreadKeys = input.queuedThreadKeys?.size ? input.queuedThreadKeys : undefined;
-  const threadItems = input.items.map((item): ThreadListV2ListItem => {
+  const needsYouStart = input.needsYouStartIndex ?? null;
+  const needsYouEnd = needsYouStart === null ? null : needsYouStart + (input.needsYouCount ?? 0);
+  const activeRowsEnd =
+    input.workingShelfHeaderIndex ??
+    input.snoozedShelfHeaderIndex ??
+    input.settledShelfHeaderIndex ??
+    input.items.length;
+  const sectionLabelAt = (index: number): "needs-you" | "recent" | undefined => {
+    if (needsYouStart === null || needsYouEnd === null || needsYouEnd === needsYouStart) {
+      return undefined;
+    }
+    if (index === needsYouStart) return "needs-you";
+    if (index === needsYouEnd && index < activeRowsEnd) return "recent";
+    return undefined;
+  };
+  const threadItems = input.items.map((item, index): ThreadListV2ListItem => {
+    const sectionLabel = sectionLabelAt(index);
     const snoozeWakeLabelText =
       item.snoozed && item.thread.snoozedUntil != null && input.snoozeLabelNow !== undefined
         ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
@@ -626,6 +656,7 @@ export function buildThreadListV2ListItems(input: {
       reorderSupported,
       canMoveUp: move?.canMoveUp === true,
       canMoveDown: move?.canMoveDown === true,
+      ...(sectionLabel === undefined ? {} : { sectionLabel }),
     };
   });
   const pendingItems = input.pendingTasks.map((pendingTask, index): ThreadListV2ListItem => ({
@@ -859,7 +890,23 @@ export function buildThreadListV2Items(input: {
           selectedThreadKey,
         });
   const orderedActiveGroups = builtFolders ? null : threadGroupRows(orderedActive);
-  for (const thread of builtFolders ? builtFolders.visibleThreads : orderedActive) {
+  // duet3: with the Working section on, rows are ordered by time and cannot be moved, so the
+  // threads waiting on the user lead under "Needs you". Grouped threads keep their place.
+  const needsYou =
+    workingShelfEnabled && !builtFolders
+      ? orderedActive.filter(
+          (thread) =>
+            orderedActiveGroups?.get(thread) === undefined && threadListV2NeedsYou(thread),
+        )
+      : [];
+  const needsYouStartIndex = needsYou.length > 0 ? items.length : null;
+  const needsYouSet = new Set(needsYou);
+  const activeInOrder = builtFolders
+    ? builtFolders.visibleThreads
+    : needsYou.length > 0
+      ? [...needsYou, ...orderedActive.filter((thread) => !needsYouSet.has(thread))]
+      : orderedActive;
+  for (const thread of activeInOrder) {
     items.push({
       thread,
       outline: orderedActiveGroups?.get(thread),
@@ -923,6 +970,8 @@ export function buildThreadListV2Items(input: {
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,
     workingShelfHeaderIndex,
+    needsYouStartIndex,
+    needsYouCount: needsYou.length,
     snoozedCount: shelves.snoozedCount,
     snoozedShelfHeaderIndex,
     settledCount: shelves.settledCount,

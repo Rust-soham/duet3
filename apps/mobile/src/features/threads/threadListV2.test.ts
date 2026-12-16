@@ -1245,8 +1245,8 @@ describe("Working section beta", () => {
     const layout = build();
     expect(ids(layout)).toEqual([
       "pinned-working",
-      "finished-late",
       "asks-approval",
+      "finished-late",
       "finished-early",
     ]);
     expect(layout.workingCount).toBe(1);
@@ -1255,6 +1255,36 @@ describe("Working section beta", () => {
     const off = build({ workingShelfEnabled: false });
     expect(ids(off)).toContain("working");
     expect(off.workingCount).toBe(0);
+  });
+
+  it("leads the active rows with threads that need the user, under labels", () => {
+    const layout = build();
+    expect(layout.needsYouStartIndex).toBe(1);
+    expect(layout.needsYouCount).toBe(1);
+
+    const items = buildThreadListV2ListItems({
+      items: layout.items,
+      pendingTasks: [],
+      workingCount: layout.workingCount,
+      workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
+      needsYouStartIndex: layout.needsYouStartIndex,
+      needsYouCount: layout.needsYouCount,
+      workingShelfEnabled: true,
+    });
+    expect(
+      items.flatMap((item) =>
+        item.type === "v2-thread" ? [[item.item.thread.id, item.sectionLabel ?? null]] : [],
+      ),
+    ).toEqual([
+      ["pinned-working", null],
+      ["asks-approval", "needs-you"],
+      ["finished-late", "recent"],
+      ["finished-early", null],
+    ]);
+
+    const off = build({ workingShelfEnabled: false });
+    expect(off.needsYouStartIndex ?? null).toBeNull();
+    expect(off.needsYouCount ?? 0).toBe(0);
   });
 });
 
