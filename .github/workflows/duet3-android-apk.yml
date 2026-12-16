@@ -103,8 +103,9 @@ jobs:
           # The Gradle plugin portal sometimes fails to serve a plugin for a
           # moment, which fails the build in seconds. Try up to three times,
           # and show the end of the log when the last try fails.
+          refresh=""
           for attempt in 1 2 3; do
-            if ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            if ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon $refresh 2>&1 | tee "$RUNNER_TEMP/build.log"; then
               break
             fi
             if [ "$attempt" = 3 ]; then
@@ -114,6 +115,8 @@ jobs:
             fi
             echo "Gradle build failed (attempt $attempt), retrying in $((attempt * 20))s"
             sleep $((attempt * 20))
+            # Gradle remembers a plugin it could not fetch, so ask it to look again.
+            refresh="--refresh-dependencies"
           done
 
       - name: Name the APK
