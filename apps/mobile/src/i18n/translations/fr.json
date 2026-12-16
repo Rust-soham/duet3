@@ -14145,5 +14145,7 @@
   ],
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
-  ]
+  ],
+  "c81aacbc6f801386": "À traiter",
+  "b480268a1535f135": "Récents"
 }

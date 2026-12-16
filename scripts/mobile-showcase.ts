@@ -1253,6 +1253,17 @@ function androidSdkTool(relativePath: string): string {
   return NodePath.join(ANDROID_SDK_ROOT, relativePath);
 }
 
+// Best effort: dismisses a system dialog, such as a not-responding prompt, that opened anyway.
+async function closeAndroidSystemDialogs(serial: string): Promise<void> {
+  await runAdb(serial, [
+    "shell",
+    "am",
+    "broadcast",
+    "-a",
+    "android.intent.action.CLOSE_SYSTEM_DIALOGS",
+  ]).catch(() => undefined);
+}
+
 async function adbOutput(serial: string, args: ReadonlyArray<string>): Promise<string> {
   return await commandOutput(androidSdkTool("platform-tools/adb"), ["-s", serial, ...args]);
 }
@@ -1355,6 +1366,9 @@ async function normalizeAndroidEmulator(
     "plugged",
     "false",
   ]);
+  // Slow CI emulators often report the launcher as not responding, and that
+  // dialog would cover the captures. Hide crash and not-responding dialogs.
+  await runAdb(serial, ["shell", "settings", "put", "global", "hide_error_dialogs", "1"]);
   if (device.viewport) {
     await runAdb(serial, [
       "shell",
@@ -1523,6 +1537,7 @@ async function captureAndroid(
       await runAdb(serial, ["shell", "cmd", "statusbar", "expand-notifications"]);
     }
     await delay(Math.max(config.settleDelayMs, scene === "review" ? 8_000 : 5_000));
+    if (scene !== "agent-activity") await closeAndroidSystemDialogs(serial);
     const destination = NodePath.join(
       showcaseCaptureDirectory(outputDirectory, capture),
       `${scene}.png`,

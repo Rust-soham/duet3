@@ -410,6 +410,24 @@ const ThreadListV2SectionDivider = memo(function ThreadListV2SectionDivider(prop
   return <ThreadListV2Section {...props} />;
 });
 
+/** Labels the threads that wait on the user, and the rows after them. */
+export const ThreadListV2SectionLabel = memo(function ThreadListV2SectionLabel(props: {
+  readonly kind: "needs-you" | "recent";
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const gt = useGT();
+  return (
+    <ThreadListV2Section
+      label={
+        props.kind === "needs-you"
+          ? gt({ context: "section of threads waiting on the user" })`Needs you`
+          : gt({ context: "section of the other active threads" })`Recent`
+      }
+      pane={props.pane}
+    />
+  );
+});
+
 type ThreadListV2ShelfHeaderProps = {
   readonly count: number;
   readonly disabled?: boolean;

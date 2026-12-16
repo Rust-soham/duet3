@@ -14088,5 +14088,7 @@
       "plural",
       { "one": [["count"], " em execução"], "other": [["count"], " em execução"] }
     ]
-  ]
+  ],
+  "c81aacbc6f801386": "Precisa de você",
+  "b480268a1535f135": "Recentes"
 }
