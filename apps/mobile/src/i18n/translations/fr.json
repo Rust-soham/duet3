@@ -14147,5 +14147,16 @@
     ["count", "plural", { "one": [["count"], " en cours"], "other": [["count"], " en cours"] }]
   ],
   "c81aacbc6f801386": "À traiter",
-  "b480268a1535f135": "Récents"
+  "b480268a1535f135": "Récents",
+  "6d9bb1a8baefda9c": "Tout est fait",
+  "ccdb775937e9687c": "Tâches",
+  "6395032dc96e9793": ["Masquer les tâches, ", ["done"], " sur ", ["total"], " faites"],
+  "c13de22b616b6a1d": [
+    "Afficher les tâches, ",
+    ["done"],
+    " sur ",
+    ["total"],
+    " faites. En cours : ",
+    ["currentText"]
+  ]
 }

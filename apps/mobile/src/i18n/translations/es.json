@@ -14110,5 +14110,16 @@
     ]
   ],
   "c81aacbc6f801386": "Te necesita",
-  "b480268a1535f135": "Recientes"
+  "b480268a1535f135": "Recientes",
+  "6d9bb1a8baefda9c": "Todo listo",
+  "ccdb775937e9687c": "Tareas",
+  "6395032dc96e9793": ["Ocultar tareas, ", ["done"], " de ", ["total"], " hechas"],
+  "c13de22b616b6a1d": [
+    "Mostrar tareas, ",
+    ["done"],
+    " de ",
+    ["total"],
+    " hechas. Ahora: ",
+    ["currentText"]
+  ]
 }

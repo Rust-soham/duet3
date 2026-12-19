@@ -13948,5 +13948,16 @@
     ["count", "plural", { "one": [["count"], " körs"], "other": [["count"], " körs"] }]
   ],
   "c81aacbc6f801386": "Behöver dig",
-  "b480268a1535f135": "Senaste"
+  "b480268a1535f135": "Senaste",
+  "6d9bb1a8baefda9c": "Allt klart",
+  "ccdb775937e9687c": "Uppgifter",
+  "6395032dc96e9793": ["Dölj uppgifter, ", ["done"], " av ", ["total"], " klara"],
+  "c13de22b616b6a1d": [
+    "Visa uppgifter, ",
+    ["done"],
+    " av ",
+    ["total"],
+    " klara. Nu: ",
+    ["currentText"]
+  ]
 }

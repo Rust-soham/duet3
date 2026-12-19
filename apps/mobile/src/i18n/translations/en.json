@@ -13883,5 +13883,9 @@
     ["count", "plural", { "one": [["count"], " running"], "other": [["count"], " running"] }]
   ],
   "c81aacbc6f801386": "Needs you",
-  "b480268a1535f135": "Recent"
+  "b480268a1535f135": "Recent",
+  "6d9bb1a8baefda9c": "All done",
+  "ccdb775937e9687c": "Tasks",
+  "6395032dc96e9793": ["Hide tasks, ", ["done"], " of ", ["total"], " done"],
+  "c13de22b616b6a1d": ["Show tasks, ", ["done"], " of ", ["total"], " done. Now: ", ["currentText"]]
 }

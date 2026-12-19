@@ -14090,5 +14090,16 @@
     ]
   ],
   "c81aacbc6f801386": "Precisa de você",
-  "b480268a1535f135": "Recentes"
+  "b480268a1535f135": "Recentes",
+  "6d9bb1a8baefda9c": "Tudo pronto",
+  "ccdb775937e9687c": "Tarefas",
+  "6395032dc96e9793": ["Ocultar tarefas, ", ["done"], " de ", ["total"], " concluídas"],
+  "c13de22b616b6a1d": [
+    "Mostrar tarefas, ",
+    ["done"],
+    " de ",
+    ["total"],
+    " concluídas. Agora: ",
+    ["currentText"]
+  ]
 }
