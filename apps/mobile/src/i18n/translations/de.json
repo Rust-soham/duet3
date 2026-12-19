@@ -14140,5 +14140,16 @@
     ["count", "plural", { "one": [["count"], " läuft"], "other": [["count"], " laufen"] }]
   ],
   "c81aacbc6f801386": "Braucht dich",
-  "b480268a1535f135": "Zuletzt"
+  "b480268a1535f135": "Zuletzt",
+  "6d9bb1a8baefda9c": "Alles erledigt",
+  "ccdb775937e9687c": "Aufgaben",
+  "6395032dc96e9793": ["Aufgaben ausblenden, ", ["done"], " von ", ["total"], " erledigt"],
+  "c13de22b616b6a1d": [
+    "Aufgaben anzeigen, ",
+    ["done"],
+    " von ",
+    ["total"],
+    " erledigt. Jetzt: ",
+    ["currentText"]
+  ]
 }

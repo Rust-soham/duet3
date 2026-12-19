@@ -209,6 +209,7 @@ import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
+import { ThreadTaskChecklist } from "./ThreadTaskChecklist";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
   FLOATING_WORKING_CONTROL_COVERAGE,
@@ -2109,6 +2110,14 @@ function ThreadDetailBody(
                     </View>
                   ) : (
                     <>
+                      {props.draftMode ? null : (
+                        <View
+                          className="self-center px-3 pb-1.5"
+                          style={{ width: "100%", maxWidth: contentMaxWidth }}
+                        >
+                          <ThreadTaskChecklist threadRef={props.selectedThreadDetailRef} />
+                        </View>
+                      )}
                       <ThreadComposer
                         isDraft={Boolean(props.draftMode)}
                         canOperateThread={props.canOperateThread}
